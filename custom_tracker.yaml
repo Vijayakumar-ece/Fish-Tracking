@@ -1,0 +1,10 @@
+tracker_type: botsort  # improved tracking
+track_high_thresh: 0.1 # detect even low-confidence turned fish
+track_low_thresh: 0.05 # keep tracking even if fish is almost invisible
+new_track_thresh: 0.15 
+track_buffer: 120      # IMPORTANT: Remember the fish for 120 frames (approx 4 seconds)
+match_thresh: 0.85     # Higher threshold to prevent ID swapping
+gating_thresh: 0.2
+proximity_thresh: 0.5
+appearance_thresh: 0.25
+with_reid: True        # Use appearance matching

@@ -1,0 +1,109 @@
+import torch
+import cv2
+import numpy as np
+from collections import deque
+from ultralytics import YOLO
+import torch.serialization
+import functools
+import os
+
+# --- PYTORCH SECURITY FIX ---
+os.environ['TORCH_USE_WEIGHTS_ONLY_LOAD'] = '0'
+import torch.serialization
+torch.load = functools.partial(torch.load, weights_only=False)
+
+# --- CONFIGURATION ---
+# Unga tharkodhiya training folder path (Fist Tracking 2)
+MODEL_PATH = "D:/VV/runs/detect/fish_tracking2/weights/best.pt"
+VIDEO_PATH = "D:/VV/video.mp4"
+
+# Species Names
+class_names = ["F1", "F2", "F3", "F4", "F5", "F6"]
+
+model = YOLO(MODEL_PATH)
+
+# --- GLOBAL VARIABLES ---
+selected_id = None
+current_boxes = []
+trajectory_data = deque(maxlen=500) # 10000 romba adhigam, CPU-kku 500 podhum
+is_tracking_active = False 
+
+def handle_mouse_click(event, x, y, flags, param):
+    global selected_id, current_boxes, trajectory_data, is_tracking_active
+    if event == cv2.EVENT_LBUTTONDOWN:
+        for box_data in current_boxes:
+            bx, by, bw, bh, tid, cls_id = box_data
+            # Hit test logic
+            if (bx - bw/2) < x < (bx + bw/2) and (by - bh/2) < y < (by + bh/2):
+                selected_id = tid
+                trajectory_data.clear() 
+                is_tracking_active = True
+                print(f"Target Locked! {class_names[int(cls_id)]} (ID: {selected_id})")
+                break
+
+# Setup Window
+cv2.namedWindow("Fish Tracker")
+cv2.setMouseCallback("Fish Tracker", handle_mouse_click)
+
+cap = cv2.VideoCapture(VIDEO_PATH)
+
+while cap.isOpened():
+    success, frame = cap.read()
+    if not success: break
+
+    # Run YOLO Tracking (persist=True mukkiyam)
+    results = model.track(frame, persist=True, tracker="bytetrack.yaml", device='cpu', verbose=False)
+
+    if results[0].boxes.id is not None:
+        boxes_xywh = results[0].boxes.xywh.cpu().numpy()
+        track_ids = results[0].boxes.id.int().cpu().tolist()
+        class_ids = results[0].boxes.cls.int().cpu().tolist()
+        
+        current_boxes = []
+        for i, tid in enumerate(track_ids):
+            x_c, y_c, w, h = boxes_xywh[i]
+            cls_id = class_ids[i]
+            current_boxes.append((x_c, y_c, w, h, tid, cls_id))
+
+            # Draw default Bounding Box and Label
+            color = (0, 255, 0) # Pachai niram
+            if is_tracking_active and tid == selected_id:
+                color = (128, 0, 128) # Purple for selected
+                
+                # Record Trajectory
+                center_point = (int(x_c), int(y_c))
+                trajectory_data.append(center_point)
+
+                # Draw Path (Polyline)
+                if len(trajectory_data) > 1:
+                    pts = np.array(list(trajectory_data), np.int32).reshape((-1, 1, 2))
+                    cv2.polylines(frame, [pts], isClosed=False, color=(255, 0, 255), thickness=2)
+                
+                # Purple dot on target
+                cv2.circle(frame, center_point, 5, (255, 0, 255), -1)
+
+            # Draw Label: F1-1, F2-5 maadhiri varum
+            label = f"{class_names[cls_id]}-{tid}"
+            cv2.rectangle(frame, (int(x_c - w/2), int(y_c - h/2)), (int(x_c + w/2), int(y_c + h/2)), color, 2)
+            cv2.putText(frame, label, (int(x_c - w/2), int(y_c - h/2 - 10)), 
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 2)
+
+    # UI Instructions
+    if not is_tracking_active:
+        cv2.putText(frame, "CLICK A FISH TO TRACK ITS PATH", (20, 30), 
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
+    else:
+        cv2.putText(frame, f"Tracking: {selected_id} | Press 'R' to Reset", (20, 30), 
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
+
+    cv2.imshow("Fish Tracker", frame)
+    
+    key = cv2.waitKey(1) & 0xFF
+    if key == ord('q'): break
+    if key == ord('r'): 
+        selected_id = None
+        is_tracking_active = False
+        trajectory_data.clear()
+
+cap.release()
+cv2.destroyAllWindows()
