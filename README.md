@@ -1,27 +1,27 @@
-🐟 Underwater Fish Tracking System
+Underwater Fish Tracking System
 This project focuses on detecting and tracking fish in underwater environments using computer vision and image processing techniques.
 
-🚀 Features
+Features
 - Real-time fish detection
 - Object tracking in underwater videos
 - Movement analysis
 - Works with recorded or live video
 
-🛠️ Technologies Used
+Technologies Used
 - Python
 - OpenCV
 - Computer Vision
 - Image Processing
 
-📂 Project Structure
+Project Structure
 - /code → Source code files
 - /dataset → Input data
 - /output → Result images/videos
 
-📌 Applications
+Applications
 - Marine research
 - Aquaculture monitoring
 - Environmental analysis
 
-👨‍💻 Author
+Author
 Vijayakumar S
